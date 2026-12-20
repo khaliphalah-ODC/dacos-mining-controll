@@ -37,7 +37,10 @@
     "vitest": "^5.1.0"
   },
   "type": "module",
-  "dependencies": {},
+  "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30"
+  },
   "engines": {
     "node": ">=22.16.0"
   },

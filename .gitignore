@@ -27,3 +27,4 @@ deploy/.env
 # Local UI extraction tool and generated comparison pages
 /scripts/extract-stitch-ui.mjs
 /frontend/public/extracted-ui/
+.neon

@@ -8,7 +8,6 @@ import { startDatabase } from '../backend/scripts/database.mjs'
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url))
 process.chdir(repositoryRoot)
-const backendRequire = createRequire(resolve('backend/package.json'))
 const frontendRequire = createRequire(resolve('frontend/package.json'))
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -42,7 +41,7 @@ try {
     database = await startDatabase()
     process.env.DATABASE_URL = database.url
   }
-  await run(resolve(dirname(backendRequire.resolve('prisma/package.json')), 'build/index.js'), ['migrate', 'deploy', '--schema', 'backend/prisma/schema.prisma'], true)
+  await run(resolve('backend/scripts/prisma.mjs'), ['migrate', 'deploy'], true)
   run(resolve('backend/src/server.js'), [])
   run(resolve(dirname(frontendRequire.resolve('vite/package.json')), 'bin/vite.js'), [resolve('frontend'), '--host', '127.0.0.1', '--port', process.env.FRONTEND_PORT ?? '5173', '--strictPort'])
 } catch (error) {
