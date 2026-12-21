@@ -818,6 +818,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   height: 20rem;
 }.reference-ui .h-9 {
   height: 2.25rem;
+}.reference-ui .h-\[1280px\] {
+  height: 1280px;
 }.reference-ui .h-\[360px\] {
   height: 360px;
 }.reference-ui .h-\[68px\] {
@@ -904,6 +906,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   width: 2.25rem;
 }.reference-ui .w-\[12\.5\%\] {
   width: 12.5%;
+}.reference-ui .w-\[1280px\] {
+  width: 1280px;
 }.reference-ui .w-\[18\%\] {
   width: 18%;
 }.reference-ui .w-\[21\.8\%\] {
@@ -956,6 +960,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   max-width: 32rem;
 }.reference-ui .max-w-md {
   max-width: 28rem;
+}.reference-ui .max-w-none {
+  max-width: none;
 }.reference-ui .max-w-xl {
   max-width: 36rem;
 }.reference-ui .max-w-xs {
@@ -1251,9 +1257,15 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   border-color: rgb(255 185 95 / var(--tw-border-opacity, 1));
 }.reference-ui .border-transparent {
   border-color: transparent;
+}.reference-ui .border-white {
+  --tw-border-opacity: 1;
+  border-color: rgb(255 255 255 / var(--tw-border-opacity, 1));
 }.reference-ui .bg-\[\#020b14\] {
   --tw-bg-opacity: 1;
   background-color: rgb(2 11 20 / var(--tw-bg-opacity, 1));
+}.reference-ui .bg-\[\#dce5e2\] {
+  --tw-bg-opacity: 1;
+  background-color: rgb(220 229 226 / var(--tw-bg-opacity, 1));
 }.reference-ui .bg-background\/50 {
   background-color: rgb(1 20 39 / 0.5);
 }.reference-ui .bg-background\/80 {
@@ -1404,6 +1416,11 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   background-color: rgb(255 185 95 / 0.2);
 }.reference-ui .bg-transparent {
   background-color: transparent;
+}.reference-ui .bg-white {
+  --tw-bg-opacity: 1;
+  background-color: rgb(255 255 255 / var(--tw-bg-opacity, 1));
+}.reference-ui .bg-white\/90 {
+  background-color: rgb(255 255 255 / 0.9);
 }.reference-ui .bg-opacity-95 {
   --tw-bg-opacity: 0.95;
 }.reference-ui .bg-\[radial-gradient\(\#1e466e_1px\2c transparent_1px\)\] {
@@ -1452,6 +1469,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   padding: 0.875rem;
 }.reference-ui .p-4 {
   padding: 1rem;
+}.reference-ui .p-6 {
+  padding: 1.5rem;
 }.reference-ui .p-space-lg {
   padding: 1.5rem;
 }.reference-ui .p-space-md {
@@ -1795,6 +1814,9 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 }.reference-ui .text-secondary-fixed {
   --tw-text-opacity: 1;
   color: rgb(211 228 254 / var(--tw-text-opacity, 1));
+}.reference-ui .text-slate-700 {
+  --tw-text-opacity: 1;
+  color: rgb(51 65 85 / var(--tw-text-opacity, 1));
 }.reference-ui .text-surface-variant {
   --tw-text-opacity: 1;
   color: rgb(36 54 74 / var(--tw-text-opacity, 1));

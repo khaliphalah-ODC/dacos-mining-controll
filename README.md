@@ -5,6 +5,24 @@ Socket.IO backend. Implements phases 1–3 of `dacos.md`, plus extraction of the
 three additional UI exports explicitly requested by the project owner.
 JavaScript is used instead of the reference document's TypeScript preference.
 
+## What this app is today
+
+DACOS is a browser-based mine operations dashboard and supervised pilot
+prototype. It combines a Vue 3 frontend, an Express API, PostgreSQL persistence,
+Socket.IO live updates, and a fictional telemetry simulator. It also has
+authenticated user accounts, role-based screens, worker and zone management,
+QR worker applications, device inventory/pairing, incidents, history, and
+hardware telemetry ingestion. Readings and operations data can be marked as
+simulated or hardware-sourced.
+
+The application is **not a certified mine safety system**. Do not use it for
+real emergency dispatch or as proof of worker location, identity, health,
+environmental safety, or equipment status. The dashboard can display real
+hardware packets for supported metrics, but physical sensor integration and
+site qualification remain separate work. See the detailed [project guide](docs/PROJECT_GUIDE.md),
+[management guide](docs/SECURITY_AND_MANAGEMENT.md), and
+[deployment guide](docs/DEPLOYMENT_NETLIFY_RAILWAY_NEON.md).
+
 ## Organization and full explanation
 
 - `frontend/`: Vue screens, components, state, styles, assets, visual references and browser checks.
@@ -38,12 +56,38 @@ FRONTEND_PORT=5174 ./scripts/npm run dev
 With Node.js 22.16+ installed globally, standard `npm` commands also work.
 The system's Node.js 18 is too old for this toolchain; use `./scripts/npm`.
 
-## Screens
+## Main screens and workflows
 
-- `/`: original Overview with simulator-backed KPI/primary readings.
-- `/workers`: `mine-controll/code.html` worker directory and inspection UI.
-- `/map`: `map/code.html` SVG mine geometry and inspection dock.
-- `/environmental`: `eviro/code.html` atmospheric matrix and SCADA design.
+- **Overview / Control Room** (`/overview`, `/control-room`): current dashboard
+  summaries and operational status. Demo-mode fixture readings are labelled.
+- **Live Workers / Worker Detail** (`/workers`, `/workers/:id`): worker summaries,
+  source-labelled readings, and device information when available.
+- **Mine Map / Hybrid Tracking** (`/map`, `/tracking`): site diagram and
+  available location data. Diagram placement is not a verified physical fix.
+- **Environmental** (`/environmental`): environmental readings when supplied;
+  missing hardware measurements remain unavailable.
+- **Incidents** (`/operations/incidents`): record, acknowledge, assign, internally
+  escalate, and resolve incidents with notes. Escalation does not contact responders.
+- **History & Reports** (`/history`): stored telemetry/SOS history and CSV exports.
+- **Workers** (`/manage/workers`): register/edit workers and zones. A zone needs
+  an ID, name, depth, and diagram X/Y coordinates. Worker registration requires
+  an existing zone.
+- **Applications & QR** (`/manage/worker-applications`): review public QR
+  applications. A submitted application is pending; it does not become a worker
+  until an authorized supervisor/admin approves it and selects a zone.
+- **Devices** (`/manage/devices`): inventory, assignment, pairing credentials,
+  and device status. Credentials are sensitive and shown only when issued.
+- **Rules** (`/operations/rules`): create and review disabled hardware threshold
+  rules. Rules do not run on simulator packets and do not notify responders.
+- **Accounts & Audit** (`/manage/users`, ADMIN only): manage app accounts and
+  inspect recorded security/management events.
+- **My Account / System Health** (`/account`, `/system-health`): own account
+  settings and service state.
+
+The public **Worker registration** route (`/worker-register`) is opened by a QR
+code generated in Applications & QR. It creates an application, not a login
+account or worker record. Supervisors/admins review it, resolve any duplicate
+warnings, select a zone, and approve or reject it.
 
 The original exports remain in `frontend/design-reference/`.
 Their layout, classes, SVG geometry, and artwork are retained. Environmental
@@ -117,10 +161,12 @@ running and Chrome exposes a local debugging endpoint at port 9223. Set
 - `backend/tests/`: unit and real PostgreSQL/API/realtime tests.
 - `scripts/dev.mjs`, `backend/scripts/database.mjs`: local app/database lifecycle.
 
-This milestone has no user authentication, production authorization, real device
-integration, verified evacuation routing, or real emergency side effects.
-Thresholds are fictional examples. Later emergency workflows and deployment
-hardening remain separate phases.
+Authentication and role-based authorization are implemented for the application.
+Physical-device support is limited to the documented packet contract and
+supported metrics; it is not proof that a sensor is correctly installed or
+calibrated. Verified evacuation routing, certified thresholds, and real emergency
+dispatch are not implemented. Thresholds must be validated by qualified site
+personnel before any operational use.
 
 ## Hosted frontend preview
 

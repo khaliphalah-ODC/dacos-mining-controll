@@ -1,10 +1,11 @@
 <script setup>
 
-import {computed,ref} from 'vue'
+import {computed,ref,onMounted,onBeforeUnmount,watch} from 'vue'
 import {RouterLink} from 'vue-router'
 import {useTelemetryStore} from '../stores/telemetry.js'
+import {useAuthStore} from '../stores/auth.js'
 import {qualityFor} from '../services/telemetry.js'
-const telemetry=useTelemetryStore(),zoneId=ref(''),workerId=ref(''),zoom=ref(1),showPersonnel=ref(true),showZones=ref(true),showArtwork=ref(true)
+const telemetry=useTelemetryStore(),auth=useAuthStore(),zoneId=ref(''),workerId=ref(''),zoom=ref(1),showPersonnel=ref(true),showZones=ref(true),showArtwork=ref(true),liveLocations=ref([]),locationError=ref(''),mapLayer=ref('gps')
 const zones=computed(()=>telemetry.snapshot?.zones??[])
 const workers=computed(()=>telemetry.workers.filter(w=>!zoneId.value||w.zoneId===zoneId.value))
 const worker=computed(()=>telemetry.workers.find(w=>w.id===workerId.value)??null)
@@ -13,6 +14,17 @@ const currentQuality=r=>r?qualityFor(r,{connected:telemetry.connected,now:teleme
 const currentValue=metric=>{const r=reading(metric);return r&&r.value!==null&&!['unavailable','offline'].includes(currentQuality(r))?r.value:'—'}
 const positions=computed(()=>telemetry.snapshot?.mode==='operational'?[]:(telemetry.snapshot?.readings??[]).filter(r=>r.metric==='position'&&r.simulation===true&&r.value&&typeof r.value==='object'&&!['unavailable','offline'].includes(r.quality)&&(!zoneId.value||r.zoneId===zoneId.value)))
 const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===zoneId.value);if(!z.length)return '0 0 800 600';const xs=z.map(z=>z.geometry.x),ys=z.map(z=>z.geometry.y),w=Math.max(200,Math.max(...xs)-Math.min(...xs)+200),h=Math.max(160,Math.max(...ys)-Math.min(...ys)+160);const cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;return `${cx-w/2/zoom.value} ${cy-h/2/zoom.value} ${w/zoom.value} ${h/zoom.value}`})
+const gpsWorkers=computed(()=>liveLocations.value.map(w=>({...w,point:w.location?.lastKnown})).filter(w=>w.location?.status==='CURRENT'&&w.point?.latitude!=null&&w.point?.longitude!=null&&w.point?.simulation!==true))
+const sosAlerts=computed(()=>telemetry.alerts.filter(a=>a.type==='simulated-sos'&&a.severity==='critical'))
+let active=true,refreshTimer
+async function refreshLocations(){try{const result=await auth.request('/api/locations/current',undefined,'GET');if(active){liveLocations.value=result.data;locationError.value=''}}catch(e){if(active)locationError.value=e.message}}
+watch(()=>telemetry.snapshot?.sequence,()=>{clearTimeout(refreshTimer);refreshTimer=setTimeout(refreshLocations,250)})
+onMounted(refreshLocations);onBeforeUnmount(()=>{active=false;clearTimeout(refreshTimer)})
+const mapCenter=computed(()=>{const points=gpsWorkers.value;if(!points.length)return {lat:6.3,lng:-10.8};return {lat:points.reduce((s,w)=>s+w.point.latitude,0)/points.length,lng:points.reduce((s,w)=>s+w.point.longitude,0)/points.length}})
+const tileZoom=computed(()=>Math.max(3,Math.min(18,14+Math.round(Math.log2(zoom.value)))))
+const tileXY=point=>{const n=2**tileZoom.value,x=(point.longitude+180)/360*n,lat=Math.max(-85.0511,Math.min(85.0511,point.latitude))*Math.PI/180,y=(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n;return {x,y}}
+const mapTiles=computed(()=>{const c=tileXY(mapCenter.value),cx=Math.floor(c.x),cy=Math.floor(c.y);return Array.from({length:25},(_,i)=>{const dx=i%5-2,dy=Math.floor(i/5)-2,x=cx+dx,y=cy+dy;return {key:`${tileZoom.value}:${x}:${y}`,url:`https://tile.openstreetmap.org/${tileZoom.value}/${x}/${y}.png`,left:640+(x-c.x)*256,top:640+(y-c.y)*256}})})
+const gpsMarker=point=>{const c=tileXY(mapCenter.value),p=tileXY(point);return {left:640+(p.x-c.x)*256,top:640+(p.y-c.y)*256}}
 
 </script>
 <template>
@@ -38,7 +50,9 @@ const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===z
 <span>/</span>
 <span class="text-on-surface font-semibold">Subterranean Corridors &amp; Stopes</span>
 </div>
-<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Subterranean Corridor Map &amp; Simulated Positioning</h1>
+
+<section v-if="sosAlerts.length" class="rounded-xl border-2 border-error bg-error-container p-space-md" role="alert" aria-live="assertive"><div class="flex flex-wrap items-center justify-between gap-3"><div><strong class="text-on-error-container">SOS ALERT · {{sosAlerts.length}} active simulated alert{{sosAlerts.length===1?'':'s'}}</strong><p class="text-on-error-container">{{sosAlerts[0].message}} · This demonstration does not contact responders.</p></div><RouterLink class="rounded-lg bg-error px-4 py-2 font-semibold text-on-error" to="/operations/incidents">Review incident</RouterLink></div></section>
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Live Worker Map &amp; Mine Schematic</h1>
 </div>
 
 <div class="flex flex-wrap items-center gap-space-sm font-code-sm text-code-sm">
@@ -84,7 +98,7 @@ const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===z
 <span class="font-code-sm text-code-sm text-on-surface-variant uppercase">Filter</span>
 </div>
 
-<label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showPersonnel"/>Backend simulated personnel ({{positions.length}})</label><label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showZones"/>Administrative zone markers ({{zones.length}})</label><label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showArtwork"/>Illustrative corridor artwork</label><p class="text-code-sm text-outline">Gateway, ventilation, exclusion and refuge layers have no verified data source.</p></div>
+<label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showPersonnel"/>Simulated schematic personnel ({{positions.length}})</label><label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showZones"/>Administrative zone markers ({{zones.length}})</label><label class="flex gap-2 items-center text-label-sm"><input type="checkbox" v-model="showArtwork"/>Illustrative corridor artwork</label><p class="text-code-sm text-outline">GPS map markers come only from current, non-simulated device reports. The schematic remains administrative and unverified.</p></div>
 
 <div class="bg-surface-container-low rounded-xl p-space-md space-y-space-sm shadow-sm flex-1">
 <div class="font-code-sm text-code-sm text-outline uppercase tracking-wider">SCADA Symbology Legend</div>
@@ -122,7 +136,7 @@ const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===z
 <div class="flex items-center gap-space-md font-code-sm text-code-sm">
 <div class="flex items-center gap-2">
 <span class="text-primary font-bold">GRID:</span>
-<span class="text-on-surface">Administrative geometry · Not geographic</span>
+<span class="text-on-surface">{{mapLayer==='gps'&&gpsWorkers.length?'Live GPS positions · OpenStreetMap':'Administrative geometry · Not geographic'}}</span>
 </div>
 <div class="hidden sm:flex items-center gap-2 text-on-surface-variant">
 <span>ELEV:</span>
@@ -131,6 +145,7 @@ const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===z
 </div>
 
 <div class="flex items-center gap-1">
+<button @click="mapLayer=mapLayer==='gps'?'schematic':'gps'" class="px-2 py-1 rounded-lg bg-surface-container text-primary font-code-sm text-code-sm" :aria-label="mapLayer==='gps'?'Show schematic map':'Show live GPS map'">{{mapLayer==='gps'?'GPS MAP':'SCHEMATIC'}}</button>
 <button @click="zoom=Math.min(4,zoom*1.25)" aria-label="Zoom in" class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors" title="Zoom In">
 <span class="material-symbols-outlined text-[18px]">add</span>
 </button>
@@ -146,7 +161,10 @@ const mapBox=computed(()=>{const z=zones.value.filter(z=>!zoneId.value||z.id===z
 </div>
 </div>
 
-<div class="relative flex-1 w-full min-h-[560px] bg-[#020b14] rounded-lg overflow-hidden flex items-center justify-center select-none">
+<div v-if="mapLayer==='gps'&&gpsWorkers.length" class="relative flex-1 w-full min-h-[560px] bg-[#dce5e2] rounded-lg overflow-hidden select-none" aria-label="Live GPS worker map"><div class="absolute left-1/2 top-1/2 h-[1280px] w-[1280px] -translate-x-1/2 -translate-y-1/2"> <img v-for="tile in mapTiles" :key="tile.key" :src="tile.url" :style="{left:`${tile.left}px`,top:`${tile.top}px`}" class="absolute h-64 w-64 max-w-none" alt=""/><div v-for="w in gpsWorkers" :key="w.id" :style="{left:`${gpsMarker(w.point).left}px`,top:`${gpsMarker(w.point).top}px`}" class="absolute -translate-x-1/2 -translate-y-1/2"><button @click="workerId=w.id" class="flex items-center gap-1 rounded-full border-2 border-white bg-primary px-2 py-1 text-xs font-bold text-on-primary shadow-lg" :aria-label="`${w.name} live GPS location`"><span class="h-2 w-2 rounded-full bg-white animate-pulse"></span>{{w.name}}</button></div></div><div class="absolute left-2 top-2 rounded bg-surface-container-lowest/90 px-2 py-1 text-xs text-on-surface">{{gpsWorkers.length}} live GPS device{{gpsWorkers.length===1?'':'s'}} · refreshed with telemetry</div><div class="absolute bottom-2 right-2 rounded bg-white/90 px-2 py-1 text-xs text-slate-700">© OpenStreetMap contributors</div></div>
+<div v-else-if="mapLayer==='gps'&&locationError" class="relative flex-1 w-full min-h-[560px] rounded-lg bg-surface-container p-6 text-on-surface-variant"><p role="alert">Live location unavailable: {{locationError}}</p><p>Showing the administrative schematic. Device positions are not inferred.</p></div>
+<div v-else-if="mapLayer==='gps'&&!gpsWorkers.length" class="relative flex-1 w-full min-h-[560px] rounded-lg bg-surface-container p-6 text-on-surface-variant"><h3 class="font-semibold text-on-surface">No live GPS positions received</h3><p>GPS markers appear after an active device reports real latitude and longitude. Simulated and stale observations are excluded.</p><button @click="mapLayer='schematic'" class="mt-3 rounded bg-surface-container-high px-3 py-2 text-primary">Open administrative schematic</button></div>
+<div v-else class="relative flex-1 w-full min-h-[560px] bg-[#020b14] rounded-lg overflow-hidden flex items-center justify-center select-none">
 
 <div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#4bdbcb 1px, transparent 1px); background-size: 32px 32px;"></div>
 
